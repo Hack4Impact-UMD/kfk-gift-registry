@@ -4,6 +4,7 @@ export type CommittedGift = {
   id: string;
   familyId: string;
   familyAddress: Address | null;
+  guardianName: string | null;
   title: string;
   productUrl: string;
   listedPrice: number;
@@ -22,7 +23,7 @@ export type ChildStatus = "Warrior" | "Supersib";
 export type CommittedChild = {
   id: string;
   firstName: string;
-  lastName: string;
+  lastInitial: string;
   photoUrl: string;
   category: ChildStatus;
   gifts: Array<CommittedGift>;

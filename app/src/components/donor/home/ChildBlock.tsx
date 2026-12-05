@@ -243,10 +243,10 @@ export function ChildBlock({ child }: { child: CommittedChild }) {
         <img
           src={child.photoUrl}
           className="h-32 w-32 rounded-2xl border-3 border-white object-cover shadow-md md:h-36 md:w-36"
-          alt={`${child.firstName} ${child.lastName}`}
+          alt={`${child.firstName} ${child.lastInitial}`}
         />
         <h2 className="font-gaegu text-2xl font-bold">
-          {child.firstName} {child.lastName}
+          {child.firstName} {child.lastInitial}
         </h2>
         <h3
           className={cn(

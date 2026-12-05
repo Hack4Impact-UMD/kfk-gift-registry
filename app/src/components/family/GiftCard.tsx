@@ -103,6 +103,12 @@ export function GiftCard({ gift, claim, token, childId }: GiftCardProps) {
   const filledTo = currentStep >= 0 ? currentStep + 1 : 0;
   const fillWidthPercent =
     filledTo > 0 ? TRACK_WIDTH * ((filledTo - 1) / (GIFT_STEPS.length - 1)) : 0;
+  const canConfirmReceived =
+    gift.status === "CLAIMED" ||
+    gift.status === "PURCHASED" ||
+    gift.status === "DELIVERED";
+  const canSendThankYou =
+    gift.status === "DELIVERED" || gift.status === "RECEIVED";
   const progressColor =
     gift.status === "RECEIVED" ? "bg-kfk-green" : "bg-kfk-yellow";
   const progressBorderColor =
@@ -111,6 +117,7 @@ export function GiftCard({ gift, claim, token, childId }: GiftCardProps) {
   return (
     <>
       <div
+        data-testid={`family-gift-${gift.id}`}
         className="rounded-xl border p-4 mb-4 bg-card space-y-2"
         style={{ boxShadow: "0 0 8px rgba(0,0,0,0.35)" }}
       >
@@ -129,16 +136,28 @@ export function GiftCard({ gift, claim, token, childId }: GiftCardProps) {
           {(gift.listedPrice ?? 0).toFixed(2)}
         </p>
 
-        {(gift.status === "DELIVERED" || gift.status === "RECEIVED") && (
-          <div className="grid grid-cols-2 gap-4 my-6 relative">
-            {gift.status === "DELIVERED" && (
+        {(canConfirmReceived || canSendThankYou) && (
+          <div
+            className={`grid gap-4 my-6 relative ${
+              canConfirmReceived && canSendThankYou
+                ? "grid-cols-2"
+                : "grid-cols-1"
+            }`}
+          >
+            {canConfirmReceived && (
               <div className="relative cursor-pointer rounded-xl border-2 border-kfk-blue p-4 text-center shadow bg-card hover:bg-muted transition">
-                <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-kfk-red/50 blur-sm animate-ping"></span>
-                <div className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-kfk-red flex items-center justify-center text-white">
-                  <ExclamationCircleIcon className="size-5" />
-                </div>
+                {gift.status === "DELIVERED" && (
+                  <>
+                    <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-kfk-red/50 blur-sm animate-ping"></span>
+                    <div className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-kfk-red flex items-center justify-center text-white">
+                      <ExclamationCircleIcon className="size-5" />
+                    </div>
+                  </>
+                )}
                 <p className="mb-3">
-                  Please confirm if you have received this gift!
+                  {gift.status === "DELIVERED"
+                    ? "Please confirm if you have received this gift!"
+                    : "Already received this gift? Let us know!"}
                 </p>
 
                 <Button
@@ -154,24 +173,26 @@ export function GiftCard({ gift, claim, token, childId }: GiftCardProps) {
               </div>
             )}
 
-            <div className="cursor-pointer rounded-xl border-2 border-kfk-blue p-4 text-center shadow bg-card hover:bg-muted transition">
-              <p className="mb-3">
-                Send a thank you note to{" "}
-                {claim?.claimType === "kfk" ? "KFK staff" : "your donor"}
-              </p>
+            {canSendThankYou && (
+              <div className="cursor-pointer rounded-xl border-2 border-kfk-blue p-4 text-center shadow bg-card hover:bg-muted transition">
+                <p className="mb-3">
+                  Send a thank you note to{" "}
+                  {claim?.claimType === "kfk" ? "KFK staff" : "your donor"}
+                </p>
 
-              <Button
-                onClick={() => {
-                  thankYouNoteMutation.reset();
-                  setNoteDraft(claim?.thankYouNote ?? "");
-                  setNoteOpen(true);
-                }}
-                className="bg-kfk-blue text-white px-2 py-2 rounded-md font-gaegu"
-                disabled={thankYouNoteMutation.isPending}
-              >
-                {claim?.thankYouNote ? "Edit your note" : "Write your note"}
-              </Button>
-            </div>
+                <Button
+                  onClick={() => {
+                    thankYouNoteMutation.reset();
+                    setNoteDraft(claim?.thankYouNote ?? "");
+                    setNoteOpen(true);
+                  }}
+                  className="bg-kfk-blue text-white px-2 py-2 rounded-md font-gaegu"
+                  disabled={thankYouNoteMutation.isPending}
+                >
+                  {claim?.thankYouNote ? "Edit your note" : "Write your note"}
+                </Button>
+              </div>
+            )}
           </div>
         )}
 

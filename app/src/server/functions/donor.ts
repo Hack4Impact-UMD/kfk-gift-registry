@@ -111,13 +111,14 @@ export async function loadGifts(
   return { gifts, driveId };
 }
 
+// Donors only ever see a child's last initial, matching the storefront.
 function splitChildName(name: string) {
-  const trimmedName = name.trim();
-  const [firstName = "", ...lastNameParts] = trimmedName.split(/\s+/);
+  const [firstName = "", ...rest] = name.trim().split(/\s+/);
+  const lastName = rest.pop();
 
   return {
     firstName,
-    lastName: lastNameParts.join(" "),
+    lastInitial: lastName ? `${lastName[0]}.` : "",
   };
 }
 
@@ -224,12 +225,12 @@ export const getCommittedChildrenForDonor = createServerFn({ method: "GET" })
       }
 
       if (!committedChildrenById.has(child.id)) {
-        const { firstName, lastName } = splitChildName(child.name);
+        const { firstName, lastInitial } = splitChildName(child.name);
 
         committedChildrenById.set(child.id, {
           id: child.id,
           firstName,
-          lastName,
+          lastInitial,
           photoUrl: child.photoUrl ?? "",
           category: toCommittedCategory(child.category),
           gifts: [],
@@ -240,6 +241,7 @@ export const getCommittedChildrenForDonor = createServerFn({ method: "GET" })
         id: gift.id,
         familyId: gift.familyId,
         familyAddress: familyById.get(gift.familyId)?.address ?? null,
+        guardianName: familyById.get(gift.familyId)?.contactName ?? null,
         title: gift.title,
         productUrl: gift.productUrl,
         listedPrice: gift.listedPrice ?? 0,
@@ -265,8 +267,8 @@ export const getCommittedChildrenForDonor = createServerFn({ method: "GET" })
         gifts: [...child.gifts].sort((a, b) => a.title.localeCompare(b.title)),
       }))
       .sort((a, b) =>
-        `${a.firstName} ${a.lastName}`.localeCompare(
-          `${b.firstName} ${b.lastName}`,
+        `${a.firstName} ${a.lastInitial}`.localeCompare(
+          `${b.firstName} ${b.lastInitial}`,
         ),
       );
   });

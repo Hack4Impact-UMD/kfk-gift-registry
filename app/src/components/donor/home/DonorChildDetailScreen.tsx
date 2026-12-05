@@ -73,12 +73,12 @@ export function DonorChildDetailScreen({
           <div className="flex items-start gap-3">
             <img
               src={child.photoUrl}
-              alt={`${child.firstName} ${child.lastName}`.trim()}
+              alt={`${child.firstName} ${child.lastInitial}`.trim()}
               className="h-[54px] w-[54px] rounded-full object-cover ring-2 ring-[#8BC34A]"
             />
             <div>
               <h1 className="font-gaegu text-[28px] font-bold leading-none text-[#1F2937]">
-                {`${child.firstName} ${child.lastName}`.trim()}
+                {`${child.firstName} ${child.lastInitial}`.trim()}
               </h1>
               <span
                 className={cn(

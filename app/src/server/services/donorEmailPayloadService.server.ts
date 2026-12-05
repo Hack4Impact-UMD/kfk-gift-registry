@@ -10,6 +10,7 @@ import type {
   UserProfile,
 } from "common";
 import { getServerDB } from "@/lib/firebase.server";
+import { getFirstNameLastInitial } from "@/lib/utils";
 
 function assertDonorClaim(
   claim: Claim,
@@ -29,7 +30,7 @@ function buildGiftSummary(params: {
   return {
     giftId: gift.id,
     childId: child.id,
-    childName: child.name,
+    childName: getFirstNameLastInitial(child.name),
     familyId: family.id,
     familyName: family.contactName,
     giftTitle: gift.title,

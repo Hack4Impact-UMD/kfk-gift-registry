@@ -99,7 +99,7 @@ function RouteComponent() {
       children.map((child) => [
         child.id,
         {
-          childName: `${child.firstName} ${child.lastName}`.trim(),
+          childName: `${child.firstName} ${child.lastInitial}`.trim(),
           childPhotoUrl: child.photoUrl || DefaultProfile,
           childCategory: child.category,
           giftsById: new Map(child.gifts.map((gift) => [gift.id, gift])),
@@ -121,8 +121,12 @@ function RouteComponent() {
         giftStatus: gift?.status ?? "CLAIMED",
         trackingNumber: gift?.trackingNumber ?? null,
         addressLines:
-          notification.type === "PURCHASE_CONFIRMATION_NEEDED"
-            ? formatAddressLines(gift?.familyAddress)
+          notification.type === "PURCHASE_CONFIRMATION_NEEDED" &&
+          gift?.familyAddress
+            ? [
+                ...(gift?.guardianName ? [gift.guardianName] : []),
+                ...formatAddressLines(gift?.familyAddress),
+              ]
             : [],
       };
     });
