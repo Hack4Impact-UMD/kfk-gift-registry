@@ -334,19 +334,50 @@ export const adminSetGiftStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = getServerDB();
     const giftRef = db.gifts.doc(data.giftId);
-    const giftDoc = await giftRef.get();
 
-    if (!giftDoc.exists) {
-      throw new Error("Gift not found");
-    }
+    const { previousStatus, releasedClaimIds } =
+      await db._instance.runTransaction(async (tx) => {
+        const giftDoc = await tx.get(giftRef);
+        if (!giftDoc.exists) {
+          throw new Error("Gift not found");
+        }
 
-    await giftRef.update({ status: data.status });
+        if (data.status !== "AVAILABLE") {
+          tx.update(giftRef, { status: data.status });
+          return {
+            previousStatus: giftDoc.data()?.status,
+            releasedClaimIds: [],
+          };
+        }
+
+        // Making a gift available again releases it: end every active claim
+        // so the next claimant becomes the gift's only active claim.
+        const activeClaims = await tx.get(
+          db.claims
+            .where("giftId", "==", data.giftId)
+            .where("active", "==", true),
+        );
+
+        tx.update(giftRef, {
+          status: "AVAILABLE",
+          claimedByDonorId: admin.firestore.FieldValue.delete(),
+        });
+        for (const claimDoc of activeClaims.docs) {
+          tx.update(claimDoc.ref, { active: false });
+        }
+
+        return {
+          previousStatus: giftDoc.data()?.status,
+          releasedClaimIds: activeClaims.docs.map((doc) => doc.id),
+        };
+      });
 
     logger.info("Staff manually set gift status", {
       staffId: context.authUser.uid,
       giftId: data.giftId,
-      previousStatus: giftDoc.data()?.status,
+      previousStatus,
       status: data.status,
+      releasedClaimIds: releasedClaimIds.join(","),
     });
 
     return { giftId: data.giftId, status: data.status };
