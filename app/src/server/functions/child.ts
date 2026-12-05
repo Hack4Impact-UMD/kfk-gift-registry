@@ -803,8 +803,10 @@ export const confirmGiftReceivedWithToken = createServerFn({
       return gift;
     }
 
-    if (gift.status !== "DELIVERED") {
-      throw new Error("Only delivered gifts can be confirmed as received");
+    // Guardians may confirm receipt any time after the gift is claimed,
+    // even if the donor never marked it purchased or delivered.
+    if (gift.status === "AVAILABLE") {
+      throw new Error("Only claimed gifts can be confirmed as received");
     }
 
     const claims = await db.claims.where("giftId", "==", giftId).get();

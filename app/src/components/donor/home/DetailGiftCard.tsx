@@ -236,11 +236,21 @@ export function DetailGiftCard({
                     <p className="text-[13px] font-semibold leading-5 text-[#4B5563]">
                       Delivery Address
                     </p>
+                    {gift.guardianName && (
+                      <p className="text-base font-semibold leading-6 text-[#1F2937]">
+                        {gift.guardianName}
+                      </p>
+                    )}
                     <p className="text-base leading-6 text-[#1F2937]">
                       {formatAddress(gift.familyAddress)}
                     </p>
                     <CopyButton
-                      text={formatAddress(gift.familyAddress)}
+                      text={[
+                        gift.guardianName,
+                        formatAddress(gift.familyAddress),
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
                       ariaLabel="Copy delivery address"
                       className="pointer-events-auto mt-2 flex w-fit items-center border p-2 text-[14px] text-[#4B5563]"
                     >

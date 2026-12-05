@@ -15,14 +15,14 @@ export function CommitmentCard({ child }: DonorHomeChildCardProps) {
       <div className="flex items-start gap-3">
         <img
           src={child.photoUrl}
-          alt={`${child.firstName} ${child.lastName}`.trim()}
+          alt={`${child.firstName} ${child.lastInitial}`.trim()}
           className="h-[54px] w-[54px] shrink-0 rounded-full object-cover ring-2 ring-[#8BC34A]"
         />
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h3 className="font-gaegu text-[28px] font-bold leading-none text-[#1F2937]">
-              {`${child.firstName} ${child.lastName}`.trim()}
+              {`${child.firstName} ${child.lastInitial}`.trim()}
             </h3>
             <span
               className={cn(

@@ -41,6 +41,11 @@ function claimableChild() {
   throw new Error("seed has no published child with 2 available gifts");
 }
 
+function firstNameLastInitial(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
 async function addToCart(page: Page, childId: string, gifts: Array<Gift>) {
   // the storefront lists children by first name + last initial
   await page.goto("/", { waitUntil: "networkidle" });
@@ -124,9 +129,16 @@ test("claims cart gifts after logging in at checkout", async ({ page }) => {
   expect(notifications.map((n) => n.type)).toContain("GIFT_CLAIMED");
   await expect.poll(() => getSentEmails(donor.email)).toHaveLength(1);
 
+  // donors only ever see the child's last initial
+  const shortName = firstNameLastInitial(child.name);
+  const [email] = await getSentEmails(donor.email);
+  expect(email.html).toContain(shortName);
+  expect(email.html).not.toContain(child.name);
+
   // donor home
   const card = page.getByTestId(`commitment-${child.id}`);
-  await expect(card).toContainText(child.name);
+  await expect(card).toContainText(shortName);
+  await expect(card).not.toContainText(child.name);
   await expect(card).toContainText(kept.title);
   await expect(card).toContainText("Action Request");
   await expect(card).not.toContainText(removed.title);
@@ -194,8 +206,20 @@ test("confirms purchase and delivery with receipts", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(new RegExp(`childId=${child.id}`));
 
+  await expect(
+    page.getByText(firstNameLastInitial(child.name)).first(),
+  ).toBeVisible();
+  await expect(page.getByText(child.name)).toBeHidden();
+
   const card = page.getByTestId(`donor-gift-${gift.id}`);
   const confirm = page.getByRole("button", { name: "Yes, I am sure!" });
+
+  // guardian's full name is shown with the delivery address
+  const family = defined(
+    data.families.find((f) => f.id === gift.familyId),
+    "the claimed gift's family",
+  );
+  await expect(card.getByText(family.contactName)).toBeVisible();
 
   // purchase
   await card.getByRole("button", { name: "Confirm Purchase" }).click();
@@ -244,4 +268,44 @@ test("confirms purchase and delivery with receipts", async ({ page }) => {
     "1Z999AA10123456784",
   );
   await expect(card.getByRole("button", { name: "View" })).toHaveCount(2);
+});
+
+test("guardian confirms a claimed gift received before donor updates", async ({
+  page,
+}) => {
+  const driveId = activeDrive(data).id;
+  const gift = defined(
+    data.gifts.find((g) => g.giftDrive === driveId && g.status === "CLAIMED"),
+    "a claimed gift",
+  );
+  const claim = defined(
+    data.claims.find((c) => c.giftId === gift.id && c.active),
+    "the claimed gift's active claim",
+  );
+  const link = defined(
+    data.familyLinks.find((l) => l.familyId === gift.familyId && l.active),
+    "an active family link",
+  );
+
+  await page.goto(`/family/${link.id}/child/${gift.childId}`, {
+    waitUntil: "networkidle",
+  });
+  const card = page.getByTestId(`family-gift-${gift.id}`);
+  await expect(
+    card.getByText("Already received this gift? Let us know!"),
+  ).toBeVisible();
+
+  await card.getByRole("button", { name: "Yes, I got the gift!" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Yes, I got the gift!" })
+    .click();
+  await expect(card.getByText("Yay! You received this gift!")).toBeVisible();
+
+  expect(await getDoc<Gift>("gifts", gift.id)).toMatchObject({
+    status: "RECEIVED",
+  });
+  expect(await getDoc<Claim>("claims", claim.id)).toMatchObject({
+    receivedAt: expect.any(String),
+  });
 });

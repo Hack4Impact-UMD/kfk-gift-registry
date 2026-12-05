@@ -25,7 +25,7 @@ export const columns = [
             <span className="grow">{title}</span>
             <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
           </a>
-          <span className="text-sm text-muted-foreground">
+          <span className="block text-sm text-muted-foreground whitespace-pre-wrap break-words">
             {row.original.familyPublicNotes}
           </span>
         </div>
