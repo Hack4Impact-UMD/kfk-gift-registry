@@ -106,7 +106,7 @@ export function ChildGiftTable({
                 <ExternalLink className="h-4 w-4 shrink-0" />
               </a>
 
-              <span className="text-sm text-muted-foreground">
+              <span className="block text-sm text-muted-foreground whitespace-pre-wrap break-words">
                 {gift.familyPublicNotes}
               </span>
 
