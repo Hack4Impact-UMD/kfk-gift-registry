@@ -1,7 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GiftDriveStats } from "@/components/storefront/GiftDriveStats";
 import { DonorInstructions } from "@/components/storefront/DonorInstructions";
-import { OffSeasonScreen } from "@/components/storefront/OffSeasonScreen";
+import {
+  DriveFulfilledScreen,
+  OffSeasonScreen,
+} from "@/components/storefront/OffSeasonScreen";
 import type { ChildCardData } from "@/components/storefront/ChildCard";
 import { ChildCard } from "@/components/storefront/ChildCard";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +18,10 @@ import { useStorefrontStats } from "@/hooks/queries/useStorefrontStats";
 import { Spinner } from "@/components/ui/spinner";
 import { getLatestCompletedDrive } from "@/lib/utils";
 import { getColorName } from "@/lib/childColors";
+import type {
+  StorefrontChildWithGifts,
+  StorefrontStats,
+} from "@/server/functions/storefront";
 
 export const Route = createFileRoute("/_storefront/")({
   validateSearch: z.object({
@@ -69,6 +76,15 @@ export const Route = createFileRoute("/_storefront/")({
   }),
   component: App,
 });
+
+// Profiles only include children with an AVAILABLE gift, while stats count
+// every gift. Gifts exist but no profiles do once every gift is claimed.
+function isDriveFulfilled(
+  profiles: Array<StorefrontChildWithGifts>,
+  stats: StorefrontStats,
+) {
+  return profiles.length === 0 && stats.totalGifts > 0;
+}
 
 function App() {
   const context = Route.useRouteContext();
@@ -164,7 +180,8 @@ function App() {
     );
   }
 
-  if (isPending) {
+  // An empty profile list needs stats to tell "not started" from "fulfilled".
+  if (isPending || (allChildren.length === 0 && isStatsPending)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Spinner />
@@ -172,7 +189,11 @@ function App() {
     );
   }
 
-  if (!allChildren || allChildren.length === 0) {
+  if (stats && isDriveFulfilled(allChildren, stats)) {
+    return <DriveFulfilledScreen drive={context.currentDrive} stats={stats} />;
+  }
+
+  if (allChildren.length === 0) {
     return <OffSeasonScreen noChildrenYet />;
   }
 

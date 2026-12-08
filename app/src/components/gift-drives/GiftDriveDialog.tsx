@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import { format } from "date-fns";
 import { DateTime } from "luxon";
+import { GiftDriveSchema } from "common";
 import type { GiftDrive } from "common";
 import { DayPicker } from "react-day-picker";
 import type { DateRange } from "react-day-picker";
@@ -39,6 +40,7 @@ interface FormState {
   cycle: string;
   dateRange: DateRange | undefined;
   isTestDrive: boolean;
+  donationUrl: string;
 }
 
 type DayPickerStyle = CSSProperties & Record<`--rdp-${string}`, string>;
@@ -138,6 +140,7 @@ function initialState(mode: "create" | "edit", initial?: GiftDrive): FormState {
       cycle: initial.cycle,
       dateRange: from && to ? { from, to } : undefined,
       isTestDrive: initial.isTestDrive ?? false,
+      donationUrl: initial.donationUrl ?? "",
     };
   }
 
@@ -145,6 +148,7 @@ function initialState(mode: "create" | "edit", initial?: GiftDrive): FormState {
     cycle: "",
     dateRange: undefined,
     isTestDrive: false,
+    donationUrl: "",
   };
 }
 
@@ -201,19 +205,27 @@ export function GiftDriveDialog({
       return;
     }
 
+    const donationUrl = GiftDriveSchema.shape.donationUrl.safeParse(
+      form.donationUrl.trim(),
+    );
+    if (!donationUrl.success) {
+      setError(donationUrl.error.issues[0].message);
+      return;
+    }
+
     setError(null);
 
-    const { isTestDrive } = form;
+    const fields = {
+      cycle,
+      startDate,
+      endDate,
+      isTestDrive: form.isTestDrive,
+      donationUrl: donationUrl.data,
+    };
     if (mode === "create") {
-      await createDrive({ cycle, startDate, endDate, isTestDrive });
+      await createDrive(fields);
     } else if (initial) {
-      await updateDrive({
-        id: initial.id,
-        cycle,
-        startDate,
-        endDate,
-        isTestDrive,
-      });
+      await updateDrive({ id: initial.id, ...fields });
     }
 
     onOpenChange(false);
@@ -280,6 +292,28 @@ export function GiftDriveDialog({
                 />
               </PopoverContent>
             </Popover>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="gift-drive-donation-url">
+              Donation link (optional)
+            </Label>
+            <Input
+              id="gift-drive-donation-url"
+              type="url"
+              placeholder="https://givebutter.com/..."
+              value={form.donationUrl}
+              onChange={(e) => {
+                setForm((current) => ({
+                  ...current,
+                  donationUrl: e.target.value,
+                }));
+                if (error) setError(null);
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              Shown on the storefront once every child has been sponsored.
+            </p>
           </div>
 
           <div className="flex items-start gap-2">

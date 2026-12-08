@@ -8,6 +8,13 @@ export const GiftDriveSchema = z.object({
   cycle: z.string(),
   formLinksDeactivatedAt: z.iso.datetime().optional(),
   isTestDrive: z.boolean().optional(),
+  // Shown on the storefront once the drive is fulfilled; "" means none.
+  donationUrl: z
+    .httpUrl(
+      "Donation link must be a full web address, e.g. https://givebutter.com/...",
+    )
+    .or(z.literal(""))
+    .optional(),
 });
 
 export type GiftDrive = z.infer<typeof GiftDriveSchema>;

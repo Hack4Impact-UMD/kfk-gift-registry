@@ -89,6 +89,8 @@ type StorefrontData = {
     childrenWithGifts: number;
     childrenRequestingGifts: number;
     uniqueDonors: number;
+    // Listed price of claimed gifts, the same set counted by giftsClaimed.
+    donationAmountClaimed: number;
   };
 };
 
@@ -241,6 +243,7 @@ function buildStats(
   const childrenRequestingGiftsIds = new Set<string>();
   let totalGifts = 0;
   let giftsClaimed = 0;
+  let donationAmountClaimed = 0;
 
   for (const gift of allGifts) {
     if (gift.claimedByDonorId) donorIds.add(gift.claimedByDonorId);
@@ -251,6 +254,7 @@ function buildStats(
     if (!claimedGiftStatuses.has(gift.status)) continue;
 
     giftsClaimed += 1;
+    donationAmountClaimed += gift.listedPrice ?? 0;
     childrenWithGiftsIds.add(gift.childId);
   }
 
@@ -260,6 +264,7 @@ function buildStats(
     childrenWithGifts: childrenWithGiftsIds.size,
     childrenRequestingGifts: childrenRequestingGiftsIds.size,
     uniqueDonors: donorIds.size,
+    donationAmountClaimed,
   };
 }
 
@@ -317,3 +322,7 @@ export const getOffSeasonStatsForDrive = createServerFn({ method: "GET" })
       uniqueDonors: donorIds.size,
     };
   });
+
+export type OffSeasonStats = Awaited<
+  ReturnType<typeof getOffSeasonStatsForDrive>
+>;
