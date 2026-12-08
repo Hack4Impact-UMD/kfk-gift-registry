@@ -12,7 +12,15 @@ import {
 } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import { useMemo } from "react";
+import type { ReactNode } from "react";
+import { DateTime } from "luxon";
+import { GiftDriveStats } from "@/components/storefront/GiftDriveStats";
 import { ArrowDown } from "lucide-react";
+import type { GiftDrive } from "common";
+import type {
+  OffSeasonStats,
+  StorefrontStats,
+} from "@/server/functions/storefront";
 
 type StatCardProps = {
   backgroundSrc: string;
@@ -71,11 +79,8 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
     [drives],
   );
 
-  const {
-    data: recentDriveStats,
-    isPending: isRecentDriveStatsPending,
-    isError: isRecentDriveStatsError,
-  } = useOffSeasonStats(latestCompletedDrive?.id);
+  const { data: recentDriveStats, isError: isRecentDriveStatsError } =
+    useOffSeasonStats(latestCompletedDrive?.id);
 
   if (isDrivesPending) {
     return (
@@ -95,13 +100,97 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
     );
   }
 
-  const introCopy = noChildrenYet
+  const sessionCopy = noChildrenYet
     ? "Our gift drive is in session, but children profiles aren't available just yet. Check back soon!"
     : nextScheduledDrive
       ? `The gift drive is currently not in session, but our next one begins ${formatISODate(nextScheduledDrive.startDate)} for the ${nextScheduledDrive.cycle} drive.`
       : "The gift drive is currently not in session. Check back soon for our next annual drive.";
+  const introCopy = `Thank you for being part of our annual gift drive. ${sessionCopy}`;
 
-  const showStats = !!latestCompletedDrive && !isRecentDriveStatsError;
+  return (
+    <DriveSummaryScreen
+      introCopy={introCopy}
+      statsDrive={isRecentDriveStatsError ? undefined : latestCompletedDrive}
+      stats={recentDriveStats}
+    />
+  );
+}
+
+// The first year of the gift drive, for the "N years strong" count.
+const FIRST_GIFT_DRIVE_YEAR = 2008;
+
+type DriveFulfilledScreenProps = {
+  drive: GiftDrive;
+  stats: StorefrontStats;
+};
+
+/**
+ * Shown while a drive is in session but every child's gifts are claimed.
+ * Counts claimed gifts, since donors may not have marked purchases yet.
+ */
+export function DriveFulfilledScreen({
+  drive,
+  stats,
+}: DriveFulfilledScreenProps) {
+  const years = DateTime.fromISO(drive.startDate).year - FIRST_GIFT_DRIVE_YEAR;
+
+  return (
+    <>
+      <GiftDriveStats
+        drive={drive}
+        stats={stats}
+        statsPending={false}
+        heading="Every Child Has Been Sponsored!"
+      />
+      <DriveSummaryScreen
+        action={
+          drive.donationUrl ? (
+            <p className="mt-6 max-w-md text-sm leading-6 text-black sm:text-base">
+              If you would like another way to help our families this holiday
+              season, please make a tax deductible donation through our gift
+              donate link{" "}
+              <a
+                href={drive.donationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-kfk-blue underline hover:text-kfk-blue/80"
+              >
+                here
+              </a>
+              .
+            </p>
+          ) : undefined
+        }
+        introCopy={`Thanks to many generous supporters, we have reached 100% fulfillment ${years} years strong! ${stats.childrenWithGifts.toLocaleString("en-US")} children are currently receiving ${stats.giftsClaimed.toLocaleString("en-US")} gifts due to the kindness, love, care and compassion of many amazing donors!`}
+        statsDrive={drive}
+        stats={{
+          totalPurchasedGifts: stats.giftsClaimed,
+          childrenReceivedGifts: stats.childrenWithGifts,
+          donationAmount: stats.donationAmountClaimed,
+          uniqueDonors: stats.uniqueDonors,
+        }}
+      />
+    </>
+  );
+}
+
+type DriveSummaryScreenProps = {
+  introCopy: string;
+  /** Rendered below the intro copy, e.g. a call to action. */
+  action?: ReactNode;
+  /** The drive whose stats are shown; leave undefined to hide the stats. */
+  statsDrive: GiftDrive | undefined;
+  /** Undefined while the stats are loading. */
+  stats: OffSeasonStats | undefined;
+};
+
+function DriveSummaryScreen({
+  introCopy,
+  action,
+  statsDrive,
+  stats,
+}: DriveSummaryScreenProps) {
+  const showStats = !!statsDrive;
 
   return (
     <div className="bg-white">
@@ -121,8 +210,9 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
                 Hey there!
               </h1>
               <p className="mt-5 max-w-md text-sm leading-6 text-black sm:text-base">
-                Thank you for being part of our annual gift drive. {introCopy}
+                {introCopy}
               </p>
+              {action}
               {showStats ? (
                 <>
                   <p className="mt-6 max-w-sm font-gaegu text-xl leading-7 text-black sm:text-2xl">
@@ -157,11 +247,11 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
           >
             <div className="text-center">
               <h2 className="font-gaegu text-3xl leading-tight text-black sm:text-4xl">
-                {latestCompletedDrive.cycle} Gift Drive Stats
+                {statsDrive.cycle} Gift Drive Stats
               </h2>
             </div>
 
-            {isRecentDriveStatsPending ? (
+            {!stats ? (
               <div className="flex min-h-52 items-center justify-center rounded-3xl bg-kfk-yellow/10">
                 <Spinner />
               </div>
@@ -169,16 +259,12 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
               <div className="grid gap-4">
                 <StatCard
                   backgroundSrc={giftsPurchasedBackground}
-                  value={recentDriveStats.totalPurchasedGifts.toLocaleString(
-                    "en-US",
-                  )}
+                  value={stats.totalPurchasedGifts.toLocaleString("en-US")}
                   label="Gifts Purchased"
                 />
                 <StatCard
                   backgroundSrc={childrenReceivedBackground}
-                  value={recentDriveStats.childrenReceivedGifts.toLocaleString(
-                    "en-US",
-                  )}
+                  value={stats.childrenReceivedGifts.toLocaleString("en-US")}
                   label="Children Received Gifts"
                   contentClassName="items-start text-left md:items-end md:text-right"
                 />
@@ -189,14 +275,12 @@ export function OffSeasonScreen({ noChildrenYet }: OffSeasonScreenProps) {
                       style: "currency",
                       currency: "USD",
                       maximumFractionDigits: 0,
-                    }).format(recentDriveStats.donationAmount)}
+                    }).format(stats.donationAmount)}
                     label="Donation Amount"
                   />
                   <StatCard
                     backgroundSrc={peopleDonatedBackground}
-                    value={recentDriveStats.uniqueDonors.toLocaleString(
-                      "en-US",
-                    )}
+                    value={stats.uniqueDonors.toLocaleString("en-US")}
                     label="People Donated"
                     contentClassName="items-center text-center"
                   />

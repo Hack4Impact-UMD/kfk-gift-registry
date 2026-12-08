@@ -58,12 +58,15 @@ interface GiftDriveStatsProps {
   drive: GiftDrive;
   stats: StorefrontStats | undefined;
   statsPending: boolean;
+  /** Replaces the countdown title, e.g. once the drive is fulfilled early. */
+  heading?: ReactNode;
 }
 
 export function GiftDriveStats({
   drive,
   stats,
   statsPending,
+  heading,
 }: GiftDriveStatsProps) {
   const remaining = useTimeRemaining(drive.endDate);
   const isExpired = remaining.toMillis() <= 0;
@@ -100,16 +103,17 @@ export function GiftDriveStats({
     >
       <div className="flex flex-col gap-5 w-full max-w-6xl mx-auto px-4">
         <h2 className="text-center text-[1.85rem] font-bold md:text-[2.2rem]">
-          {!isExpired && days >= 1 ? (
-            <>
-              <span className="text-kfk-yellow">{days}</span>{" "}
-              <span className="text-white">
-                {days === 1 ? "Day" : "Days"} Left to Donate!
-              </span>
-            </>
-          ) : (
-            timeLabel
-          )}
+          {heading ??
+            (!isExpired && days >= 1 ? (
+              <>
+                <span className="text-kfk-yellow">{days}</span>{" "}
+                <span className="text-white">
+                  {days === 1 ? "Day" : "Days"} Left to Donate!
+                </span>
+              </>
+            ) : (
+              timeLabel
+            ))}
         </h2>
 
         <div className="flex flex-col gap-2">

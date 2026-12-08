@@ -209,6 +209,46 @@ test("edits a drive's cycle and test flag", async ({ page }) => {
     .toBe(false);
 });
 
+test("sets and clears a drive's donation link", async ({ page }) => {
+  const drive = completedDrive();
+  const donationUrl = "https://givebutter.com/e2e-drive";
+  await openDrivesPage(page);
+
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByLabel("Donation link (optional)");
+  const card = driveCard(page, drive.cycle);
+  const save = dialog.getByRole("button", { name: "Save changes" });
+
+  await card.getByRole("button", { name: "Edit" }).click();
+  await input.fill("givebutter.com/e2e-drive");
+  await save.click();
+  await expect(
+    dialog.getByText(/^Donation link must be a full web address/),
+  ).toBeVisible();
+
+  await input.fill(donationUrl);
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        (await getDoc<GiftDrive>("gift-drives", drive.id))?.donationUrl,
+    )
+    .toBe(donationUrl);
+
+  await card.getByRole("button", { name: "Edit" }).click();
+  await expect(input).toHaveValue(donationUrl);
+  await input.clear();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        (await getDoc<GiftDrive>("gift-drives", drive.id))?.donationUrl,
+    )
+    .toBe("");
+});
+
 test("deactivates the active drive and its form links", async ({ page }) => {
   const drive = activeDrive(data);
   await openDrivesPage(page);
@@ -283,4 +323,87 @@ test("off-season stats skip test drives", async ({ page }) => {
 
   await page.goto("/");
   await expect(statsHeading).toHaveText(`${older.cycle} Gift Drive Stats`);
+});
+
+/**
+ * Ends the seeded active drive and starts a fresh one in its place. A new id
+ * keeps the storefront's per-drive server cache from serving earlier tests.
+ */
+async function replaceActiveDrive(
+  cycle: string,
+  fields: Partial<GiftDrive> = {},
+) {
+  const seeded = activeDrive(data);
+  await updateDrive(seeded.id, {
+    endDate: new Date(Date.now() - DAY).toISOString(),
+  });
+  const drive: GiftDrive = {
+    ...seeded,
+    id: crypto.randomUUID(),
+    cycle,
+    startDate: new Date(Date.now() - DAY).toISOString(),
+    endDate: new Date(Date.now() + 7 * DAY).toISOString(),
+    ...fields,
+  };
+  await db.collection("gift-drives").doc(drive.id).set(drive);
+  return drive;
+}
+
+test("storefront shows drive ended stats once every child is fulfilled", async ({
+  page,
+}) => {
+  const donationUrl = "https://givebutter.com/e2e-drive";
+  const drive = await replaceActiveDrive("E2E Fulfilled Drive", {
+    donationUrl,
+  });
+  const child = defined(
+    data.children.find((c) => c.published),
+    "a published seeded child",
+  );
+  const gift = defined(
+    data.gifts.find((g) => g.childId === child.id && !g.backup),
+    "a seeded gift for that child",
+  );
+  await db.collection("children").doc(child.id).update({ giftDrive: drive.id });
+  await db.collection("gifts").doc(gift.id).update({
+    giftDrive: drive.id,
+    active: true,
+    // claimed but not yet purchased still counts toward the summary
+    status: "CLAIMED",
+  });
+
+  await page.goto("/");
+  await expect(
+    page.getByText(
+      /we have reached 100% fulfillment \d+ years strong! 1 children are currently receiving 1 gifts/,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Gift Drive Stats$/ }),
+  ).toHaveText(`${drive.cycle} Gift Drive Stats`);
+  await expect(
+    page
+      .locator("#recent-drive-stats")
+      .getByText("Gifts Purchased", { exact: true })
+      .locator(".."),
+  ).toContainText("1");
+  await expect(
+    page.getByRole("heading", { name: "Every Child Has Been Sponsored!" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "here", exact: true }),
+  ).toHaveAttribute("href", donationUrl);
+  await expect(page.getByText("aren't available just yet")).toHaveCount(0);
+});
+
+test("storefront shows coming soon when a drive has no children yet", async ({
+  page,
+}) => {
+  await replaceActiveDrive("E2E Empty Drive");
+
+  await page.goto("/");
+  await expect(
+    page.getByText(/children profiles aren't available just yet/),
+  ).toBeVisible();
+  await expect(page.getByText(/100% fulfillment/)).toHaveCount(0);
 });
