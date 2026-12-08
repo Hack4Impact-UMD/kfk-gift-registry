@@ -140,7 +140,7 @@ export function DriveFulfilledScreen({
         drive={drive}
         stats={stats}
         statsPending={false}
-        heading="Every Child Has Been Sponsored!"
+        heading="Every Child Has Been Fulfilled!"
       />
       <DriveSummaryScreen
         action={

@@ -388,7 +388,7 @@ test("storefront shows drive ended stats once every child is fulfilled", async (
       .locator(".."),
   ).toContainText("1");
   await expect(
-    page.getByRole("heading", { name: "Every Child Has Been Sponsored!" }),
+    page.getByRole("heading", { name: "Every Child Has Been Fulfilled!" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "here", exact: true }),
