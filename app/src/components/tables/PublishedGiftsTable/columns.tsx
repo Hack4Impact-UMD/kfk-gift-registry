@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ExternalLink } from "lucide-react";
 import { CopyButton } from "@/components/ui/copybutton";
+import { e164ToDisplay } from "@/components/ui/phone-input";
 import ColumnSortButton from "../ColumnSortButton";
 import { SponsorTypeBadge } from "./SponsorTypeBadge";
 import { GiftStatusBadge } from "./GiftStatusBadge";
@@ -26,13 +27,13 @@ function formatDate(iso: string): string {
   return dateFormatter.format(date);
 }
 
-function EmailCell({ email }: { email: string | undefined }) {
+function CopyableCell({ value }: { value: string | undefined }) {
   return (
     <div className="flex items-center gap-2 group">
-      <span className="text-sm text-gray-600 font-sans truncate">{email}</span>
-      {email && (
+      <span className="text-sm text-gray-600 font-sans truncate">{value}</span>
+      {value && (
         <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-          <CopyButton text={email} />
+          <CopyButton text={value} />
         </div>
       )}
     </div>
@@ -156,7 +157,18 @@ export const columns = [
     header: ({ column }) => (
       <ColumnSortButton column={column}>Sponsor Email</ColumnSortButton>
     ),
-    cell: ({ getValue }) => <EmailCell email={getValue()} />,
+    cell: ({ getValue }) => <CopyableCell value={getValue()} />,
+  }),
+  helper.accessor("sponsorPhone", {
+    size: 140,
+    enableGlobalFilter: true,
+    header: ({ column }) => (
+      <ColumnSortButton column={column}>Sponsor Phone</ColumnSortButton>
+    ),
+    cell: ({ getValue }) => {
+      const phone = getValue();
+      return <CopyableCell value={phone && e164ToDisplay(phone)} />;
+    },
   }),
 
   helper.accessor("childName", {
@@ -189,7 +201,19 @@ export const columns = [
     header: ({ column }) => (
       <ColumnSortButton column={column}>Parent Email</ColumnSortButton>
     ),
-    cell: ({ getValue }) => <EmailCell email={getValue()} />,
+    cell: ({ getValue }) => <CopyableCell value={getValue()} />,
+  }),
+
+  helper.accessor("parentPhone", {
+    size: 140,
+    enableGlobalFilter: true,
+    header: ({ column }) => (
+      <ColumnSortButton column={column}>Parent Phone</ColumnSortButton>
+    ),
+    cell: ({ getValue }) => {
+      const phone = getValue();
+      return <CopyableCell value={phone && e164ToDisplay(phone)} />;
+    },
   }),
 
   helper.accessor("dateClaimed", {

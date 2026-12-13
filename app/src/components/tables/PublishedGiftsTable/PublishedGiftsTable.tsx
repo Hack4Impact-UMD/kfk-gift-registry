@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { downloadCsv, serializeCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
+import { e164ToDisplay } from "@/components/ui/phone-input";
 import { StatusSummaryHeader } from "./StatusSummaryHeader";
 import {
   GiftStatusFilterChips,
@@ -83,9 +84,11 @@ export function PublishedGiftsTable({
         row.giftStatus,
         row.sponsorType,
         row.sponsorEmail,
+        row.sponsorPhone,
         row.childName,
         row.parentName,
         row.parentEmail,
+        row.parentPhone,
         row.dateClaimed,
         row.dateOfFulfillment,
         row.productUrl,
@@ -108,9 +111,17 @@ export function PublishedGiftsTable({
       { header: "Sponsor Type", value: (row) => row.sponsorType },
       { header: "Donor Name", value: (row) => row.sponsorName?.trim() },
       { header: "Sponsor Email", value: (row) => row.sponsorEmail },
+      {
+        header: "Sponsor Phone",
+        value: (row) => row.sponsorPhone && e164ToDisplay(row.sponsorPhone),
+      },
       { header: "Child Name", value: (row) => row.childName },
       { header: "Parent Name", value: (row) => row.parentName },
       { header: "Parent Email", value: (row) => row.parentEmail },
+      {
+        header: "Parent Phone",
+        value: (row) => row.parentPhone && e164ToDisplay(row.parentPhone),
+      },
       { header: "Date Claimed", value: (row) => row.dateClaimed },
       {
         header: "Date of Fulfillment",

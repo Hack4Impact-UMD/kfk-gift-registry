@@ -11,9 +11,11 @@ export type PublishedGiftsTableRow = {
   price?: number;
   sponsorName?: string;
   sponsorEmail?: string;
+  sponsorPhone?: string;
   childName?: string;
   parentName?: string;
   parentEmail?: string;
+  parentPhone?: string;
   dateClaimed?: string;
   dateOfFulfillment?: string;
   productUrl?: string;
