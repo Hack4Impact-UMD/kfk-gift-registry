@@ -7,6 +7,7 @@ import {
   updateKFKTrackingNumber,
   unclaimKFKGift,
   adminSetGiftStatus,
+  adminAssignGiftDonor,
 } from "@/server/functions/staffClaim";
 import { updateGift } from "@/server/functions/child";
 import publishedGiftsQueries from "@/queries/publishedGifts";
@@ -103,6 +104,22 @@ export function useAdminSetGiftStatus() {
     },
     onError: (error) => {
       toast.error(error.message || "Failed to update gift status");
+    },
+  });
+}
+
+export function useAdminAssignGiftDonor() {
+  const invalidate = useInvalidateStaffClaim();
+
+  return useMutation({
+    mutationFn: (params: { giftId: string; donorId: string }) =>
+      adminAssignGiftDonor({ data: params }),
+    onSuccess: async () => {
+      await invalidate();
+      toast.success("Donor assigned");
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to assign donor");
     },
   });
 }

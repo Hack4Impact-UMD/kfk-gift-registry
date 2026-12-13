@@ -4,7 +4,8 @@
  * functions mirror the donor lifecycle handlers in `donor.ts`, but they locate
  * the active claim by giftId (not donorId) and are gated to staff roles. Each
  * mutation refuses to touch a `"donor"` claim so donor-owned gifts can only be
- * managed from the donor account.
+ * managed from the donor account. The exceptions are the explicit admin
+ * overrides (`adminSetGiftStatus`, `adminAssignGiftDonor`).
  */
 import { logger } from "@sentry/tanstackstart-react";
 import { createServerFn } from "@tanstack/react-start";
@@ -21,6 +22,7 @@ import {
   publishNotification,
   createNotificationMessage,
 } from "@/server/services/notificationService.server";
+import { sendDonorPostClaimConfirmationEmail } from "@/server/services/donorClaimEmailService.server";
 import { loadGifts } from "./donor";
 
 const staffRolesMiddleware = requireRolesMiddleware([
@@ -381,6 +383,131 @@ export const adminSetGiftStatus = createServerFn({ method: "POST" })
     });
 
     return { giftId: data.giftId, status: data.status };
+  });
+
+const assignGiftDonorSchema = z.object({
+  giftId: z.string().min(1),
+  donorId: z.string().min(1),
+});
+
+/**
+ * Admin override to make an existing donor account the sponsor of a gift,
+ * whatever its current claim state (unclaimed, KFK, or another donor).
+ *
+ * Any active claim is ended and replaced by a new donor claim, so the claim
+ * history keeps who held the gift before. Purchase/delivery progress moves to
+ * the new claim, which leaves the gift's status unchanged. An unclaimed gift
+ * becomes CLAIMED. The newly assigned donor gets the same confirmation email
+ * as a donor who claimed the gift themselves.
+ */
+export const adminAssignGiftDonor = createServerFn({ method: "POST" })
+  .middleware([staffRolesMiddleware])
+  .inputValidator(assignGiftDonorSchema)
+  .handler(async ({ data, context }) => {
+    const db = getServerDB();
+    const giftRef = db.gifts.doc(data.giftId);
+
+    const result = await db._instance.runTransaction(async (tx) => {
+      const gift = (await tx.get(giftRef)).data();
+      if (!gift) {
+        throw new Error("Gift not found");
+      }
+
+      const donor = (await tx.get(db.users.doc(data.donorId))).data();
+      if (!donor || donor.role !== UserRole.DONOR) {
+        throw new Error("Donor account not found");
+      }
+
+      const activeClaims = await tx.get(
+        db.claims.where("giftId", "==", gift.id).where("active", "==", true),
+      );
+      const previousClaim = activeClaims.docs[0]?.data();
+
+      if (
+        previousClaim?.claimType === "donor" &&
+        previousClaim.donorId === donor.id &&
+        activeClaims.size === 1
+      ) {
+        return {
+          previousClaimIds: [],
+          claim: previousClaim,
+          donor,
+          changed: false,
+        };
+      }
+
+      const child =
+        gift.status === "AVAILABLE"
+          ? (await tx.get(db.children.doc(gift.childId))).data()
+          : undefined;
+
+      const claimedAt = DateTime.utc().toISO();
+      const claim: Claim = {
+        id: uuidv7(),
+        claimType: "donor",
+        giftId: gift.id,
+        childId: gift.childId,
+        donorId: donor.id,
+        driveId: gift.giftDrive,
+        claimedAt,
+        active: true,
+        // An unclaimed gift starts fresh; otherwise keep the lifecycle progress.
+        ...(gift.status !== "AVAILABLE" && previousClaim
+          ? {
+              purchaseConfirmation: previousClaim.purchaseConfirmation,
+              deliveryConfirmed: previousClaim.deliveryConfirmed,
+              receivedAt: previousClaim.receivedAt,
+              expectedDeliveryDate: previousClaim.expectedDeliveryDate,
+            }
+          : {}),
+      };
+
+      for (const claimDoc of activeClaims.docs) {
+        tx.update(claimDoc.ref, { active: false });
+      }
+      tx.set(db.claims.doc(claim.id), claim);
+      tx.update(giftRef, {
+        claimedByDonorId: donor.id,
+        ...(gift.status === "AVAILABLE" ? { status: "CLAIMED" as const } : {}),
+      });
+
+      if (child) {
+        await publishNotification(tx, {
+          familyId: child.familyId,
+          childId: gift.childId,
+          type: "GIFT_CLAIMED",
+          message: createNotificationMessage(
+            "GIFT_CLAIMED",
+            child.name,
+            donor.name,
+          ),
+          giftId: gift.id,
+          createdAt: claimedAt,
+          driveId: gift.giftDrive,
+          read: false,
+        });
+      }
+
+      return {
+        previousClaimIds: activeClaims.docs.map((doc) => doc.id),
+        claim,
+        donor,
+        changed: true,
+      };
+    });
+
+    logger.info("Staff assigned gift to donor", {
+      staffId: context.authUser.uid,
+      giftId: data.giftId,
+      donorId: data.donorId,
+      previousClaimIds: result.previousClaimIds.join(","),
+    });
+
+    if (result.changed) {
+      await sendDonorPostClaimConfirmationEmail(result.donor, [result.claim]);
+    }
+
+    return { claim: result.claim };
   });
 
 export type StaffGiftClaimDetails = {

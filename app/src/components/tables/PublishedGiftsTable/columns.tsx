@@ -3,7 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, UserPen } from "lucide-react";
 import { CopyButton } from "@/components/ui/copybutton";
 import { e164ToDisplay } from "@/components/ui/phone-input";
 import ColumnSortButton from "../ColumnSortButton";
@@ -250,42 +250,66 @@ export const columns = [
 
   helper.display({
     id: "action",
-    size: 140,
+    size: 190,
     header: "Claim",
     cell: ({ row, table }) => {
       const meta = table.options.meta as PublishedGiftsTableMeta | undefined;
       const rowData = row.original;
 
-      if (rowData.sponsorType === "unclaimed") {
-        const isClaiming = meta?.claimingGiftId === rowData.id;
-        return (
+      return (
+        <div className="flex items-center gap-1">
+          <ClaimActionButton row={rowData} meta={meta} />
           <Button
-            size="sm"
-            disabled={isClaiming}
+            size="icon-sm"
+            variant="ghost"
+            aria-label={`Assign donor for ${rowData.giftName}`}
+            title="Assign donor"
             onClick={(e) => {
               e.stopPropagation();
-              meta?.onClaimGift(rowData.id);
+              meta?.onOpenAssignDonor(rowData);
             }}
           >
-            {isClaiming ? <Spinner /> : "Claim Gift"}
+            <UserPen />
           </Button>
-        );
-      }
-
-      return (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={(e) => {
-            e.stopPropagation();
-            meta?.onOpenClaimDetails(rowData);
-          }}
-        >
-          {rowData.sponsorType === "claimed_kfk"
-            ? "Manage Claim"
-            : "Claim Details"}
-        </Button>
+        </div>
       );
     },
   }),
 ] as Array<ColumnDef<PublishedGiftsTableRow>>;
+
+function ClaimActionButton({
+  row: rowData,
+  meta,
+}: {
+  row: PublishedGiftsTableRow;
+  meta: PublishedGiftsTableMeta | undefined;
+}) {
+  if (rowData.sponsorType === "unclaimed") {
+    const isClaiming = meta?.claimingGiftId === rowData.id;
+    return (
+      <Button
+        size="sm"
+        disabled={isClaiming}
+        onClick={(e) => {
+          e.stopPropagation();
+          meta?.onClaimGift(rowData.id);
+        }}
+      >
+        {isClaiming ? <Spinner /> : "Claim Gift"}
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={(e) => {
+        e.stopPropagation();
+        meta?.onOpenClaimDetails(rowData);
+      }}
+    >
+      {rowData.sponsorType === "claimed_kfk" ? "Manage Claim" : "Claim Details"}
+    </Button>
+  );
+}

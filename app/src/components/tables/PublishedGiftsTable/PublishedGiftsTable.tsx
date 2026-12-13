@@ -14,6 +14,7 @@ import {
   getVisibleGiftStatuses,
 } from "./GiftStatusFilterChips";
 import { StaffClaimDetailsDialog } from "./StaffClaimDetailsDialog";
+import { AssignDonorDialog } from "./AssignDonorDialog";
 import type {
   GiftClaimStatus,
   PublishedGiftsTableMeta,
@@ -47,12 +48,15 @@ export function PublishedGiftsTable({
   const [selectedRow, setSelectedRow] = useState<PublishedGiftsTableRow | null>(
     null,
   );
+  const [assignDonorRow, setAssignDonorRow] =
+    useState<PublishedGiftsTableRow | null>(null);
 
   const claimMutation = useClaimGiftAsKFK();
 
   const tableMeta: PublishedGiftsTableMeta = {
     onClaimGift: (giftId) => claimMutation.mutate(giftId),
     onOpenClaimDetails: (row) => setSelectedRow(row),
+    onOpenAssignDonor: (row) => setAssignDonorRow(row),
     claimingGiftId: claimMutation.isPending
       ? (claimMutation.variables ?? null)
       : null,
@@ -205,6 +209,17 @@ export function PublishedGiftsTable({
             open={!!selectedRow}
             onOpenChange={(open) => {
               if (!open) setSelectedRow(null);
+            }}
+          />
+        )}
+
+        {assignDonorRow && (
+          <AssignDonorDialog
+            key={assignDonorRow.id}
+            row={assignDonorRow}
+            open={!!assignDonorRow}
+            onOpenChange={(open) => {
+              if (!open) setAssignDonorRow(null);
             }}
           />
         )}
