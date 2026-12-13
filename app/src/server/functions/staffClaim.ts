@@ -22,7 +22,8 @@ import {
   publishNotification,
   createNotificationMessage,
 } from "@/server/services/notificationService.server";
-import { loadGifts, sendDonorPostClaimConfirmationEmail } from "./donor";
+import { sendDonorPostClaimConfirmationEmail } from "@/server/services/donorClaimEmailService.server";
+import { loadGifts } from "./donor";
 
 const staffRolesMiddleware = requireRolesMiddleware([
   UserRole.DIRECTOR,
