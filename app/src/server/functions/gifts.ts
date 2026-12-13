@@ -128,6 +128,7 @@ export const getPublishedGiftsTableRows = createServerFn({ method: "GET" })
       let sponsorType: GiftClaimStatus = "unclaimed";
       let sponsorName: string | undefined;
       let sponsorEmail: string | undefined;
+      let sponsorPhone: string | undefined;
 
       if (claim?.claimType === "kfk") {
         sponsorType = "claimed_kfk";
@@ -138,6 +139,7 @@ export const getPublishedGiftsTableRows = createServerFn({ method: "GET" })
         const donorProfile = profileByDonorId.get(claim.donorId);
         sponsorName = donorProfile?.name;
         sponsorEmail = donorProfile?.email;
+        sponsorPhone = donorProfile?.phone;
       }
 
       const family = familyById.get(gift.familyId);
@@ -150,9 +152,11 @@ export const getPublishedGiftsTableRows = createServerFn({ method: "GET" })
         sponsorType,
         sponsorName,
         sponsorEmail,
+        sponsorPhone,
         childName: childById.get(gift.childId)?.name,
         parentName: family?.contactName,
         parentEmail: family?.email,
+        parentPhone: family?.phone,
         dateClaimed: claim?.claimedAt,
         dateOfFulfillment:
           claim?.receivedAt ??
