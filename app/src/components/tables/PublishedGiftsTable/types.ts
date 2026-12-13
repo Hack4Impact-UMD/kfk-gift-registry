@@ -26,6 +26,7 @@ export type PublishedGiftsTableRow = {
 export type PublishedGiftsTableMeta = {
   onClaimGift: (giftId: string) => void;
   onOpenClaimDetails: (row: PublishedGiftsTableRow) => void;
+  onOpenAssignDonor: (row: PublishedGiftsTableRow) => void;
   /** giftId currently being claimed (for per-row pending state), else null. */
   claimingGiftId: string | null;
 };

@@ -4,7 +4,14 @@ import z from "zod";
 import admin from "firebase-admin";
 import { DateTime } from "luxon";
 import { v7 as uuidv7 } from "uuid";
-import type { Child, Claim, Gift, DonorNotification, Family } from "common";
+import type {
+  Child,
+  Claim,
+  Gift,
+  DonorNotification,
+  Family,
+  UserProfile,
+} from "common";
 import { UserRole } from "common";
 import { getServerDB } from "@/lib/firebase.server";
 import { requireRolesMiddleware } from "@/server/middleware/authMiddleware";
@@ -109,6 +116,39 @@ export async function loadGifts(
   }
 
   return { gifts, driveId };
+}
+
+/**
+ * Emails the donor a confirmation listing the claimed gifts and shipping info.
+ * Never throws: a failed email must not fail the claim, which is already saved.
+ */
+export async function sendDonorPostClaimConfirmationEmail(
+  donor: UserProfile,
+  claims: Array<Claim>,
+) {
+  try {
+    const payload = await buildDonorPostClaimConfirmationPayload({
+      donor,
+      claims,
+    });
+
+    const { subject, html } =
+      await renderDonorPostClaimConfirmationEmail(payload);
+
+    const sent = await sendEmailNow({
+      to: donor.email,
+      subject,
+      html,
+    });
+    if (!sent.skipped) {
+      logger.info("Sent donor post-claim confirmation email", {
+        donorId: donor.id,
+      });
+    }
+  } catch (error) {
+    console.error("Failed to send donor post-claim confirmation email", error);
+    captureException(error, { extra: { donorId: donor.id } });
+  }
 }
 
 // Donors only ever see a child's last initial, matching the storefront.
@@ -366,8 +406,7 @@ export const claimGifts = createServerFn({ method: "POST" })
       giftIds: giftIds.join(","),
     });
 
-    const donorSnapshot = await db.users.doc(donorId).get();
-    const donor = donorSnapshot.data();
+    const donor = (await db.users.doc(donorId).get()).data();
 
     if (!donor) {
       console.warn(
@@ -376,30 +415,7 @@ export const claimGifts = createServerFn({ method: "POST" })
       return result;
     }
 
-    try {
-      const payload = await buildDonorPostClaimConfirmationPayload({
-        donor,
-        claims: result.claims,
-      });
-
-      const { subject, html } =
-        await renderDonorPostClaimConfirmationEmail(payload);
-
-      const sent = await sendEmailNow({
-        to: donor.email,
-        subject,
-        html,
-      });
-      if (!sent.skipped) {
-        logger.info("Sent donor post-claim confirmation email", { donorId });
-      }
-    } catch (error) {
-      console.error(
-        "Failed to send donor post-claim confirmation email",
-        error,
-      );
-      captureException(error, { extra: { donorId } });
-    }
+    await sendDonorPostClaimConfirmationEmail(donor, result.claims);
 
     return result;
   });
